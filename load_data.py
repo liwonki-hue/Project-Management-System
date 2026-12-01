@@ -1,4 +1,5 @@
 # PMS.xlsx → Supabase pms 스키마 데이터 적재 스크립트
+# 실행 전 별도 설치 필요: pip install pandas (배포용 requirements.txt에는 포함하지 않음)
 import pandas as pd
 from datetime import date
 import db

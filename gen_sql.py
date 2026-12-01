@@ -1,4 +1,5 @@
 # Excel → SQL INSERT 파일 생성 → Supabase SQL Editor에서 실행
+# 실행 전 별도 설치 필요: pip install pandas (배포용 requirements.txt에는 포함하지 않음)
 import pandas as pd
 from datetime import date
 
