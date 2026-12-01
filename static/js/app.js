@@ -107,8 +107,7 @@ function getStatus(act) {
 function updateLastUpdatedLabel() {
   const dates = [...new Set(allProgress.map(p => p.report_date).filter(Boolean))].sort();
   if (dates.length) {
-    document.getElementById('last-updated').textContent =
-      `Report Date: ${dates[dates.length - 1]} | ${allActivities.length} Activities`;
+    document.getElementById('last-updated').textContent = dates[dates.length - 1];
   }
 }
 
@@ -970,11 +969,11 @@ document.getElementById('save-btn').addEventListener('click', async () => {
 
     renderKPIs(allActivities);
 
-    btn.textContent = '✔ Saved';
-    setTimeout(() => { btn.textContent = '💾 Save'; btn.disabled = false; }, 1500);
+    btn.textContent = 'Saved';
+    setTimeout(() => { btn.textContent = 'Save'; btn.disabled = false; }, 1500);
   } catch (err) {
     console.error('저장 실패:', err);
-    btn.textContent = '💾 Save'; btn.disabled = false;
+    btn.textContent = 'Save'; btn.disabled = false;
   }
 });
 
@@ -986,7 +985,7 @@ document.getElementById('export-btn').addEventListener('click', () => {
     return;
   }
   try {
-    btn.textContent = '⏳ ...'; btn.disabled = true;
+    btn.textContent = 'Exporting...'; btn.disabled = true;
 
     const thList = [...document.querySelectorAll('#activity-table th')].filter(th => !th.classList.contains('col-expand'));
     const visibleIdx = thList
@@ -1043,12 +1042,12 @@ document.getElementById('export-btn').addEventListener('click', () => {
     XLSX.utils.book_append_sheet(wb, ws, 'PMS Schedule');
     XLSX.writeFile(wb, `PMS_Export_${new Date().toISOString().slice(0, 10)}.xlsx`);
 
-    btn.textContent = '✔ Done';
-    setTimeout(() => { btn.textContent = '📊 Excel'; btn.disabled = false; }, 1500);
+    btn.textContent = 'Exported';
+    setTimeout(() => { btn.textContent = 'Excel'; btn.disabled = false; }, 1500);
   } catch (err) {
     console.error('Excel 내보내기 실패:', err);
     alert('Excel 내보내기 중 오류가 발생했습니다: ' + err.message);
-    btn.textContent = '📊 Excel'; btn.disabled = false;
+    btn.textContent = 'Excel'; btn.disabled = false;
   }
 });
 
@@ -1078,6 +1077,11 @@ document.getElementById('print-btn').addEventListener('click', () => {
 });
 
 // ── Overview ─────────────────────────────────────────────────
+// 차트 색·글꼴은 style.css 토큰(ipcs-control과 동일)과 맞춘다
+const CHART_COLORS = { done: '#1d5fb8', week: '#0f7a55', rest: '#dbe2e8', weight: '#1d5fb8', grid: '#e8edf1' };
+Chart.defaults.font.family = "'Barlow Semi Condensed', 'Barlow', 'Segoe UI', sans-serif";
+Chart.defaults.color = '#54636f';
+
 let _chartWeight = null;
 let _chartProg   = null;
 let _chartDisc   = null;
@@ -1118,7 +1122,7 @@ function renderOverview() {
     data: {
       labels: ['Completed', 'This Week', 'Remaining'],
       datasets: [{ data: [+prevAcc.toFixed(3), +thisWk.toFixed(3), +wRemain.toFixed(3)],
-        backgroundColor: ['#3b82f6','#22c55e','#e5e7eb'], borderWidth: 0 }]
+        backgroundColor: [CHART_COLORS.done, CHART_COLORS.week, CHART_COLORS.rest], borderWidth: 0 }]
     },
     options: { cutout: '72%', plugins: { legend:{display:false}, tooltip:{callbacks:{label: c=>`${c.label}: ${c.formattedValue}%`}} } }
   });
@@ -1135,7 +1139,7 @@ function renderOverview() {
     data: {
       labels: ['Completed', 'Remaining'],
       datasets: [{ data: [+chartProgress.toFixed(3), +chartRemain.toFixed(3)],
-        backgroundColor: ['#3b82f6','#e5e7eb'], borderWidth: 0 }]
+        backgroundColor: [CHART_COLORS.done, CHART_COLORS.rest], borderWidth: 0 }]
     },
     options: { cutout: '72%', plugins: { legend:{display:false}, tooltip:{callbacks:{label: c=>`${c.label}: ${c.formattedValue}%`}} } }
   });
@@ -1161,8 +1165,8 @@ function renderOverview() {
     data: {
       labels: discLabels,
       datasets: [
-        { label: 'Project Weight (%)', data: discWeightAbs, backgroundColor: '#3b82f6', barPercentage: 0.6, categoryPercentage: 1.0 },
-        { label: 'Completed (%)',      data: discCompAbs,   backgroundColor: '#22c55e', barPercentage: 0.6, categoryPercentage: 1.0 }
+        { label: 'Project Weight (%)', data: discWeightAbs, backgroundColor: CHART_COLORS.weight, barPercentage: 0.6, categoryPercentage: 1.0 },
+        { label: 'Completed (%)',      data: discCompAbs,   backgroundColor: CHART_COLORS.week, barPercentage: 0.6, categoryPercentage: 1.0 }
       ]
     },
     options: {
@@ -1172,7 +1176,7 @@ function renderOverview() {
         y: {
           max: Math.ceil(maxBarPct * 1.3),
           ticks: { callback: v => v.toFixed(1) + '%', font: { size: 10 } },
-          grid: { color: '#f0f0f0' }
+          grid: { color: CHART_COLORS.grid }
         }
       },
       plugins: {
@@ -1188,7 +1192,7 @@ function renderOverview() {
           align: 'top',
           formatter: (v) => v.toFixed(3) + '%',
           font: { size: 9, weight: '600' },
-          color: ctx => ['#2563eb', '#15803d'][ctx.datasetIndex],
+          color: ctx => [CHART_COLORS.weight, CHART_COLORS.week][ctx.datasetIndex],
           offset: 2
         }
       }
@@ -1235,7 +1239,7 @@ function renderOverview() {
       .slice(0, 5);
 
     if (!list.length) {
-      tbody.innerHTML = `<tr><td colspan="10" style="color:#aaa;font-style:italic;text-align:center">No data</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="10" class="ov-empty">No activities</td></tr>`;
       return;
     }
     for (const act of list) {
