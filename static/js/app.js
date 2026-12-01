@@ -811,12 +811,14 @@ document.getElementById('table-body').addEventListener('change', async e => {
   const act = allActivities.find(a => a.activity_id === activityId);
   if (act) act.unit_type = unitType;
 
+  let filledDefaultTotal = false;
   if (unitType === '%') {
     const totalQtyInp = tr.querySelector('[data-field="budgeted_units"]');
     if (totalQtyInp && !totalQtyInp.value) {
       totalQtyInp.value = 100;
       if (act) act.budgeted_units = 100;
       recalcRow(tr);
+      filledDefaultTotal = true;
     }
   }
 
@@ -828,7 +830,7 @@ document.getElementById('table-body').addEventListener('change', async e => {
         body: JSON.stringify({ unit_type: unitType }),
       }),
     ];
-    if (unitType === '%') {
+    if (filledDefaultTotal) {
       saves.push(fetch('/api/save_batch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -949,11 +951,14 @@ document.getElementById('save-btn').addEventListener('click', async () => {
   });
 
   try {
-    await fetch('/api/save_batch', {
+    const res = await fetch('/api/save_batch', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ activities: actList, progress: progList }),
     });
+    if (!res.ok) throw new Error(`save_batch HTTP ${res.status}`);
+    const { errors = [] } = await res.json();
+    if (errors.length) throw new Error(`${errors.length}건 저장 실패 (${errors[0]})`);
 
     // 메모리 내 progressMap·allActivities 즉시 갱신
     Object.values(progMap).forEach(p => {
@@ -973,6 +978,7 @@ document.getElementById('save-btn').addEventListener('click', async () => {
     setTimeout(() => { btn.textContent = 'Save'; btn.disabled = false; }, 1500);
   } catch (err) {
     console.error('저장 실패:', err);
+    alert('저장에 실패했습니다: ' + err.message);
     btn.textContent = 'Save'; btn.disabled = false;
   }
 });

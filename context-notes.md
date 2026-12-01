@@ -27,3 +27,11 @@
 
 - RWS Piping Work(1CF3520W58A01, 2CF3520W58A6)는 % 단위(Total 100) 그대로 유지하기로 사용자가 결정(2026-12-02). DI로 되돌리지 않는다.
 - pandas는 requirements.txt에서 제거. gen_sql.py·load_data.py는 로컬에서 `pip install pandas` 후 실행.
+
+## 2026-12-02 저장/즉시 반영 검증과 수정
+
+- 검증 방법: 실적이 없던 `0CF3010W58A10`을 테스트용으로 골라 변경 전 값을 스냅샷한 뒤 실제 화면(Playwright)에서 입력하고, 끝나고 스냅샷으로 정확히 복구했다(활동·주간 기록 동일 확인, 테스트로 생긴 주간 행 id 9169만 삭제).
+- 정상 동작 확인: 일자별 입력 → This Week/Completed/Remaining/Progress/Status와 Actual Start 자동 입력이 즉시 화면과 DB에 반영, Total Q'ty 수정 + Save → DB 저장, 새로고침 후에도 유지, Actual Finish·Unit 변경은 입력 즉시 PATCH 저장.
+- 고친 버그 1: 단위를 `%`로 고르면 Total이 비어 있지 않아도 DB에 budgeted_units=100을 썼다(화면은 그대로 → 새로고침 전까지 화면과 DB가 어긋남). 이제 Total이 비어 있어 기본값 100을 화면에 채웠을 때만 저장한다.
+- 고친 버그 2: Save 버튼이 `/api/save_batch` 응답을 확인하지 않아 서버가 500을 줘도 "Saved"로 보이고 메모리 값만 갱신됐다. 이제 HTTP 오류와 응답의 `errors`(일부 행 PATCH 실패)를 알림으로 알리고 메모리는 갱신하지 않는다.
+- 주의: Actual Start/Finish 날짜 수정은 그 활동의 모든 주간 행에 한꺼번에 적용된다(app.py update_dates, 의도된 동작). 되돌릴 때 주차별 원래 값이 필요하면 변경 전에 스냅샷을 뜬다.
