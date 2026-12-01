@@ -1040,7 +1040,7 @@ document.getElementById('export-btn').addEventListener('click', () => {
     const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
     ws['!cols'] = headers.map((_, i) => ({ wch: i === 6 ? 42 : i === 5 ? 20 : i === 4 ? 15 : 14 }));
     XLSX.utils.book_append_sheet(wb, ws, 'PMS Schedule');
-    XLSX.writeFile(wb, `PMS_Export_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    XLSX.writeFile(wb, `PMS_Export_${todayISO()}.xlsx`);
 
     btn.textContent = 'Exported';
     setTimeout(() => { btn.textContent = 'Excel'; btn.disabled = false; }, 1500);

@@ -13,3 +13,14 @@
 - Activity KPI 칸(클릭해 필터)은 `div`에서 `button`으로 바꿨다 — 키보드로도 선택할 수 있게. 버튼 안이라 내부 요소는 `span`.
 - 사이드바 섹션: Dashboard/Project Mgmt/Report → Monitoring/Disciplines/Report (ipcs-control과 같은 이름 체계). 분야별 아이콘을 따로 둠(MECH 기어, PIPING 엘보, HVAC 팬, FF 불꽃).
 - 확인한 화면: 1920x1080 Overview·PIPING(상세 펼침)·Weekly Report, 1024x768 태블릿. 콘솔 오류 없음.
+
+## 2026-12-02 전체 코드 최적화
+
+- 점검 결과: 미사용 JS 함수·CSS 클래스·누락된 id 없음(CSS 검사의 org/w3는 SVG 주소 문자열 오탐, status-*/unit-*는 JS가 이름을 조합해 쓰는 클래스). 디버그 print·TODO·주석 처리 코드 없음.
+- jm_sync.fetch_jm: 상한 `limit=5000`이면 넘칠 때 말없이 잘리므로, `Prefer: count=exact`의 전체 건수(Content-Range)까지 이어서 읽도록 바꿨다. 페이지는 5000행 — 1000행으로 하면 3,934행짜리 시스템(CCW B0+B1)을 4번 순서대로 읽어 오히려 느려졌다(7s → 11s). 5000으로 하면 6s대.
+- jm_sync.sync: 같은 (system, unit)을 쓰는 활동(FO 4개, AS 2개, HP+LP 등)은 한 번만 조회해 공유한다.
+- jm_sync.load_mapping: 엑셀 수정 시각이 바뀔 때만 다시 읽는다(일자별 조회를 누를 때마다 파싱하던 것).
+- 동기화 전후 DB 비교: 주간 210행·활동 42개 모두 차이 없음.
+- Excel 파일명의 `toISOString()`(UTC)을 로컬 날짜 `todayISO()`로 교체 — 한국 오전 9시 전에는 전날 날짜가 붙었다. 파일 안에 "오늘 날짜를 UTC로 쓰지 말 것"이라는 주석이 이미 있었다.
+- 일부러 건드리지 않은 것: requirements.txt의 pandas(gen_sql.py·load_data.py 1회성 스크립트용이라 Render 배포 이미지엔 불필요하지만, 제거하면 로컬 스크립트가 깨질 수 있어 사용자 결정 사항).
+- 검증하지 못한 것: Save 버튼(실제 DB에 쓰므로 누르지 않음), Print(브라우저 인쇄 창).
