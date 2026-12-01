@@ -418,7 +418,7 @@ td:has(.unit-select) { padding: 4px 6px; text-align: center; }
     width: auto; height: auto;
     display: block; zoom: 1 !important;
   }
-  .layout { height: auto; }
+  .layout { height: auto; min-height: 100vh; } /* 배율(zoom)이 없는 구간이라 vh를 그대로 쓴다 */
 
   /* 사이드바 아이콘 전용 */
   .sidebar { width: 50px; min-width: 50px; }

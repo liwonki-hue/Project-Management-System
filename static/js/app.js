@@ -348,7 +348,7 @@ function fitOverviewHeight() {
   if (window.innerWidth < SCALE_BREAKPOINT) return; // 태블릿은 세로 스크롤 허용 대상이라 제외
 
   const scaleWrap     = document.getElementById('scale-wrap');
-  const chromeHeight  = scaleWrap.scrollHeight - wrap.offsetHeight;
+  const chromeHeight  = naturalScrollHeight(scaleWrap) - wrap.offsetHeight;
   const availableRefHeight = window.innerHeight * SCALE_DESIGN_W / window.innerWidth;
   const target = availableRefHeight - chromeHeight;
   if (target > wrap.offsetHeight) wrap.style.minHeight = target + 'px';
@@ -1357,13 +1357,26 @@ function scaleWrapContentHeight(wrap) {
   wrap.querySelectorAll('.detail-row').forEach(r => {
     if (r.style.display !== 'none') detailHeight += r.offsetHeight;
   });
-  return wrap.scrollHeight - detailHeight;
+  return naturalScrollHeight(wrap) - detailHeight;
+}
+
+// 필터 결과가 적어도 사이드바가 화면 끝까지 이어지도록 applyScale이 .layout의 min-height를 채운다.
+// 그 채움이 측정값에 섞이면 행 수·배율 계산이 부풀므로, 높이를 읽을 때는 항상 잠시 지우고 읽는다.
+function naturalScrollHeight(wrap) {
+  const layout = wrap.querySelector('.layout');
+  const filled = layout.style.minHeight;
+  layout.style.minHeight = '';
+  const height = wrap.scrollHeight;
+  layout.style.minHeight = filled;
+  return height;
 }
 
 function applyScale() {
   const wrap = document.getElementById('scale-wrap');
+  const layout = wrap.querySelector('.layout');
   if (window.innerWidth < SCALE_BREAKPOINT) {
     wrap.style.zoom = '';
+    layout.style.minHeight = ''; // 태블릿은 style.css의 100vh 규칙이 담당
     return;
   }
   const scaleW = window.innerWidth / SCALE_DESIGN_W;
@@ -1375,6 +1388,7 @@ function applyScale() {
     ? scaleW
     : Math.min(scaleW, window.innerHeight / scaleWrapContentHeight(wrap));
   wrap.style.zoom = scale;
+  layout.style.minHeight = (window.innerHeight / scale) + 'px'; // 배율 적용 전 좌표계 기준으로 화면 높이만큼 채운다
 }
 
 // 창 크기 변경뿐 아니라 탭 전환·필터·페이지 이동 등으로 테이블 내용(=높이)이
