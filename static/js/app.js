@@ -558,13 +558,20 @@ function recalcRow(tr) {
   }
 }
 
-// Completed Q'ty가 Total Q'ty를 초과하면 입력 실수를 알리는 메시지 출력
+// Completed Q'ty가 Total Q'ty를 초과하면 입력 실수를 알리는 메시지 출력.
+// 단위가 %이면 Total이 비어 있어도 상한은 100%이므로 100% 초과도 알린다.
 function warnIfOverTotal(tr) {
   const p         = progressMap[tr.dataset.id] || {};
+  const isPercent = tr.querySelector('.unit-select')?.value === '%';
   const totalQty  = parseFloat(tr.querySelector('[data-field="budgeted_units"]')?.value);
+  const limit     = totalQty > 0 ? totalQty : (isPercent ? 100 : 0);
   const completed = (parseFloat(p.prev_week_qty) || 0) + (parseFloat(p.this_week_qty) || 0);
-  if (totalQty > 0 && completed > totalQty) {
-    alert(`Completed Q'ty(${Math.round(completed).toLocaleString()})가 Total Q'ty(${Math.round(totalQty).toLocaleString()})를 초과했습니다.\nActivity: ${tr.dataset.id}\n입력값을 확인해 주세요.`);
+  if (limit > 0 && completed > limit) {
+    const done  = Math.round(completed).toLocaleString();
+    const issue = (isPercent && limit === 100)
+      ? `진행률(${done}%)이 100%를 초과했습니다.`
+      : `Completed Q'ty(${done})가 Total Q'ty(${Math.round(limit).toLocaleString()})를 초과했습니다.`;
+    alert(`${issue}\nActivity: ${tr.dataset.id}\n입력값을 확인해 주세요.`);
   }
 }
 
