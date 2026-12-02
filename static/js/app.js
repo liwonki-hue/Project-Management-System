@@ -558,21 +558,27 @@ function recalcRow(tr) {
   }
 }
 
-// Completed Q'ty가 Total Q'ty를 초과하면 입력 실수를 알리는 메시지 출력.
-// 단위가 %이면 Total이 비어 있어도 상한은 100%이므로 100% 초과도 알린다.
-function warnIfOverTotal(tr) {
-  const p         = progressMap[tr.dataset.id] || {};
-  const isPercent = tr.querySelector('.unit-select')?.value === '%';
-  const totalQty  = parseFloat(tr.querySelector('[data-field="budgeted_units"]')?.value);
-  const limit     = totalQty > 0 ? totalQty : (isPercent ? 100 : 0);
-  const completed = (parseFloat(p.prev_week_qty) || 0) + (parseFloat(p.this_week_qty) || 0);
-  if (limit > 0 && completed > limit) {
-    const done  = Math.round(completed).toLocaleString();
-    const issue = (isPercent && limit === 100)
-      ? `진행률(${done}%)이 100%를 초과했습니다.`
-      : `Completed Q'ty(${done})가 Total Q'ty(${Math.round(limit).toLocaleString()})를 초과했습니다.`;
-    alert(`${issue}\nActivity: ${tr.dataset.id}\n입력값을 확인해 주세요.`);
-  }
+// 입력값이 Total Q'ty(없고 단위가 %이면 100%)를 넘으면 저장하지 않는다. 상한이 없으면 Infinity.
+function qtyLimit(totalQty, isPercent) {
+  return totalQty > 0 ? totalQty : (isPercent ? 100 : Infinity);
+}
+
+function currentCompleted(activityId) {
+  const p = progressMap[activityId] || {};
+  return (parseFloat(p.prev_week_qty) || 0) + (parseFloat(p.this_week_qty) || 0);
+}
+
+// 상한을 넘지 않으면 null, 넘으면 입력 취소 안내 문구
+function overLimitMessage(activityId, completed, totalQty, isPercent) {
+  const limit = qtyLimit(totalQty, isPercent);
+  if (!(completed > limit)) return null;
+  const done  = Math.round(completed).toLocaleString();
+  const issue = (isPercent && limit === 100)
+    ? `진행률(${done}%)이 100%를 초과했습니다.`
+    : `Completed Q'ty(${done})가 Total Q'ty(${Math.round(limit).toLocaleString()})를 초과했습니다.`;
+  return `${issue}
+Activity: ${activityId}
+입력하신 값은 적용되지 않았습니다. 입력값을 확인해 주세요.`;
 }
 
 // ── Daily Breakdown ─────────────────────────────────────────
@@ -623,8 +629,8 @@ async function renderPipingDailyDetail(activityId) {
   }
 }
 
-async function saveDailyEntry(activityId, date, qty) {
-  const todayStr   = todayISO();
+// 일자별 수량을 반영했을 때의 주간 합계 — 저장 전 초과 검사와 저장에 같이 쓴다
+function calcDailyTotals(activityId, date, qty) {
   const reportDate = getWeekWednesday(new Date());
   const existing   = progressMap[activityId];
   const isCurrentWeek = !!existing && existing.report_date === reportDate;
@@ -637,6 +643,14 @@ async function saveDailyEntry(activityId, date, qty) {
     ? (existing.prev_week_qty != null ? parseFloat(existing.prev_week_qty) : 0)
     : ((existing?.prev_week_qty != null ? parseFloat(existing.prev_week_qty) : 0) +
        (existing?.this_week_qty != null ? parseFloat(existing.this_week_qty) : 0));
+
+  return { reportDate, existing, isCurrentWeek, breakdown, thisWeekQty, prevWeekQty };
+}
+
+async function saveDailyEntry(activityId, date, qty) {
+  const todayStr = todayISO();
+  const { reportDate, existing, isCurrentWeek, breakdown, thisWeekQty, prevWeekQty } =
+    calcDailyTotals(activityId, date, qty);
 
   // Actual Start 자동 입력 — 아직 비어있는데 진행 수량이 생기면 실제 입력된 일자 중 가장 빠른 날짜로 채운다.
   const completedQty = prevWeekQty + thisWeekQty;
@@ -763,6 +777,22 @@ document.getElementById('table-body').addEventListener('change', async e => {
     const date = input.dataset.date;
     const qty = input.value !== '' ? parseFloat(input.value) : 0;
 
+    // 실적이 늘어나면서 상한(Total Q'ty, % 단위는 100%)을 넘으면 저장하지 않고 이전 값으로 되돌린다.
+    // 이미 초과 상태인 행에서 값을 줄이거나 유지하는 입력은 막지 않는다.
+    const t = calcDailyTotals(activityId, date, qty);
+    const newCompleted = t.prevWeekQty + t.thisWeekQty;
+    const issue = newCompleted > currentCompleted(activityId)
+      ? overLimitMessage(activityId, newCompleted,
+          parseFloat(activityTr.querySelector('[data-field="budgeted_units"]')?.value),
+          activityTr.querySelector('.unit-select')?.value === '%')
+      : null;
+    if (issue) {
+      const before = t.isCurrentWeek ? t.existing.daily_breakdown?.[date] : null;
+      input.value = before != null ? Math.round(parseFloat(before)) : '';
+      alert(issue);
+      return;
+    }
+
     input.disabled = true;
     try {
       const updated = await saveDailyEntry(activityId, date, qty);
@@ -775,7 +805,6 @@ document.getElementById('table-body').addEventListener('change', async e => {
       recalcRow(activityTr);
       input.classList.add('saved');
       setTimeout(() => input.classList.remove('saved'), 1200);
-      warnIfOverTotal(activityTr);
     } catch (err) {
       console.error('일자별 저장 실패:', err);
       alert('저장에 실패했습니다: ' + err.message);
@@ -806,8 +835,19 @@ document.getElementById('table-body').addEventListener('change', async e => {
   }
   if (e.target.classList.contains('qty-input')) {
     const tr = e.target.closest('tr');
+    const id = tr.dataset.id;
+    const isPercent  = tr.querySelector('.unit-select')?.value === '%';
+    const savedTotal = parseFloat(allActivities.find(a => a.activity_id === id)?.budgeted_units);
+    const newTotal   = parseFloat(e.target.value);
+    // Total을 줄여서 기존 실적이 새 Total을 넘게 되면 마지막으로 저장된 값으로 되돌린다
+    if (qtyLimit(newTotal, isPercent) < qtyLimit(savedTotal, isPercent)) {
+      const issue = overLimitMessage(id, currentCompleted(id), newTotal, isPercent);
+      if (issue) {
+        e.target.value = savedTotal > 0 ? Math.round(savedTotal) : '';
+        alert(issue);
+      }
+    }
     recalcRow(tr);
-    warnIfOverTotal(tr);
     return;
   }
   if (!e.target.classList.contains('unit-select')) return;
