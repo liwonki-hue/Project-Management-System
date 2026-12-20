@@ -1,7 +1,20 @@
 # JM_Mapping.xlsx 템플릿 생성 스크립트
+from copy import copy
+
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
+
+def apply_default_style(wb):
+    """Excel 기본 서식(맑은 고딕 10, 가로·세로 가운데 정렬). 굵게·글자색·줄 바꿈은 그대로 둔다."""
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for cell in row:
+                font, align = copy(cell.font), copy(cell.alignment)
+                font.name, font.sz, font.scheme = "맑은 고딕", 10, None
+                align.horizontal, align.vertical = "center", "center"
+                cell.font, cell.alignment = font, align
+
 
 wb = openpyxl.Workbook()
 
@@ -116,5 +129,6 @@ for ri, (code, desc) in enumerate(units, 2):
         cell.font      = Font(size=10)
         cell.alignment = Alignment(horizontal='center' if ci == 3 else 'left', vertical='center')
 
+apply_default_style(wb)
 wb.save('JM_Mapping.xlsx')
 print('JM_Mapping.xlsx 생성 완료')

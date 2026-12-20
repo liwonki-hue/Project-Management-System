@@ -1093,7 +1093,7 @@ document.getElementById('export-btn').addEventListener('click', () => {
     const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
     ws['!cols'] = headers.map((_, i) => ({ wch: i === 6 ? 42 : i === 5 ? 20 : i === 4 ? 15 : 14 }));
     XLSX.utils.book_append_sheet(wb, ws, 'PMS Schedule');
-    XLSX.writeFile(wb, `PMS_Export_${todayISO()}.xlsx`);
+    _saveStyledXlsx(wb, `PMS_Export_${todayISO()}.xlsx`);
 
     btn.textContent = 'Exported';
     setTimeout(() => { btn.textContent = 'Excel'; btn.disabled = false; }, 1500);
@@ -1472,3 +1472,24 @@ applyScale();
 
 // ── Init ────────────────────────────────────────────────────
 loadData();
+
+// Excel 기본 서식(맑은 고딕 10, 가로·세로 가운데 정렬) — SheetJS 무료판은 셀 서식을 쓰지 않아 저장한 파일의 서식 정의를 고친다. 숫자·날짜 형식은 그대로다
+function _styledXlsx(wb) {
+    const zip = XLSX.CFB.read(new Uint8Array(XLSX.write(wb, { bookType: 'xlsx', type: 'array' })), { type: 'array' });
+    const file = XLSX.CFB.find(zip, '/xl/styles.xml');
+    const xml = new TextDecoder().decode(new Uint8Array(file.content))
+        .replace(/<fonts[\s\S]*?<\/fonts>/, f => f.replace(/<sz val="\d+"\/>/g, '<sz val="10"/>')
+            .replace(/<name val="[^"]*"\/>/g, '<name val="맑은 고딕"/>').replace(/<scheme val="[^"]*"\/>/g, ''))
+        .replace(/<cellXfs[\s\S]*?<\/cellXfs>/, x => x.replace(/<xf ([^>]*?)(?:\/>|>[\s\S]*?<\/xf>)/g,
+            (_, attrs) => `<xf ${attrs.replace(/ applyAlignment="\d"/, '')} applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>`));
+    file.content = new TextEncoder().encode(xml);
+    file.size = file.content.length;
+    return new Uint8Array(XLSX.CFB.write(zip, { fileType: 'zip', type: 'array', compression: true }));
+}
+function _saveStyledXlsx(wb, name) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([_styledXlsx(wb)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
